@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Cell Study — Mobile (iPhone)</title>
+<meta name="description" content="Mobile-first Cell Study game optimized for iPhone. English only." />
+<style>
+  /* Mobile-first styling optimized for iPhone portrait (iPhone 16) */
+  :root{
+    --bg:#041027;
+    --card:#071827;
+    --accent:#10b981;
+    --text:#e6eef6;
+    --muted:#9fb3c8;
+    --btn:#0ea5a4;
+    --danger:#ef4444;
+  }
+  html,body{height:100%;margin:0;font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:linear-gradient(180deg,var(--bg),#01121a); color:var(--text); -webkit-font-smoothing:antialiased;}
+  /* Constrain layout to mobile width and portrait */
+  .wrap{
+    max-width:430px; /* iPhone-like width */
+    margin:0 auto;
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    padding:12px;
+    box-sizing:border-box;
+  }
+  header{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+  header h1{font-size:18px;margin:0;font-weight:700}
+  header p{margin:0;font-size:12px;color:var(--muted)}
+  .main{
+    background:var(--card);
+    border-radius:14px;
+    padding:10px;
+    flex:1;
+    display:flex;
+    gap:10px;
+    overflow:hidden;
+  }
+  .left{
+    width:110px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    align-items:stretch;
+  }
+  .btn{
+    background:linear-gradient(180deg,var(--btn),#067c77);
+    color:white;
+    border:none;
+    border-radius:12px;
+    padding:10px 8px;
+    font-weight:700;
+    font-size:14px;
+    text-align:center;
+    -webkit-tap-highlight-color: rgba(0,0,0,0.15);
+  }
+  .btn.stop{background:linear-gradient(180deg,var(--danger),#b91c1c);}
+  .note{font-size:11px;color:var(--muted);line-height:1.2;padding:4px}
+  .right{
+    flex:1;
+    background:rgba(255,255,255,0.02);
+    border-radius:10px;
+    padding:8px;
+    overflow:auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .passage{margin-bottom:14px}
+  .passage h3{margin:0 0 6px 0;font-size:13px;color:var(--accent)}
+  .passage p{margin:0;font-size:13px;line-height:1.45;color:var(--muted); white-space:pre-wrap}
+  .question{margin-bottom:10px;padding:8px;border-radius:8px;background:rgba(255,255,255,0.01)}
+  .qtext{font-size:13px;margin-bottom:6px;color:var(--text)}
+  .choices{display:flex;flex-direction:column;gap:6px}
+  .choice{font-size:13px;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02);color:var(--muted)}
+  footer{padding:8px 0;text-align:center;color:var(--muted);font-size:12px}
+  /* Special message for non-mobile screens */
+  @media(min-width:700px){
+    body::before{
+      content:"This page is optimized for iPhone portrait (mobile only). Please open on an iPhone for intended behavior.";
+      display:block;
+      text-align:center;
+      padding:12px;
+      margin:10px auto;
+      max-width:860px;
+      background:#071827;
+      color:#fff;
+      border-radius:8px;
+    }
+    .wrap{transform:scale(0.95); margin-top:8px}
+  }
+  /* small accessibility focus */
+  .btn:active { transform: translateY(1px); }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header>
+    <h1>Cell Study — Mobile</h1>
+    <p>Tap buttons to begin. English only. Optimized for iPhone portrait.</p>
+  </header>
+
+  <div class="main" role="application" aria-label="Cell Study Game">
+    <div class="left" aria-hidden="false">
+      <button id="warmBtn" class="btn" aria-pressed="false">Warm Up</button>
+      <button id="studyBtn" class="btn" aria-pressed="false">Study</button>
+      <button id="quizBtn" class="btn" aria-pressed="false">Quiz</button>
+      <button id="answerBtn" class="btn" aria-pressed="false">Answer</button>
+      <div class="note">Audio file: <strong>Rise Beyond the Horizon.mp3</strong><br><small>Place the MP3 in the same folder as this HTML.</small></div>
+    </div>
+
+    <div class="right" id="content" tabindex="0" aria-live="polite">
+      <!-- Passages and quiz will be injected here -->
+      <div id="passagesArea"></div>
+      <div id="quizArea" style="display:none"></div>
+    </div>
+  </div>
+
+  <footer>Designed for iPhone. English only.</footer>
+</div>
+
+<!-- Audio element for Warm Up.
+     Put the MP3 file named exactly: Rise Beyond the Horizon.mp3 in same folder as this HTML file.
+     If you prefer a different filename, change the 'audio.src' below accordingly.
+-->
+<audio id="warmAudio" preload="auto" loop playsinline></audio>
+
+<script>
+/*
+  Mobile game script:
+  - Warm Up: plays the MP3 in infinite loop; button toggles Play/Stop and hides song title.
+  - Study: reads 20 passages with Web Speech API; toggles Stop.
+  - Quiz: reads 100 multiple-choice questions and displays them; toggles Stop.
+  - Answer: reads every question, speaks the correct answer and a one-sentence explanation; toggles Stop.
+  All speech is English-only using device voices; user gestures required to start audio on iOS.
+*/
+
+/* -------------------------
+   Data: 20 passages (full text)
+   ------------------------- */
+const passages = [
+`1. The Cell: The Basic Unit of Life
+The cell is the smallest living unit capable of performing all life processes. All organisms—from single-celled bacteria to complex multicellular organisms like humans—are made of cells. Cells maintain homeostasis by regulating materials entering and leaving, responding to environmental signals, and carrying out chemical reactions. The study of cells forms the foundation of modern biology.`,
+`2. Cell Theory: The Three Core Principles
+Cell theory states: (1) All living things are composed of one or more cells. (2) The cell is the basic unit of structure and function in living organisms. (3) All cells arise from pre-existing cells. Modern microscopy and biotechnology have expanded this theory, but these three principles remain central.`,
+`3. Prokaryotic vs. Eukaryotic Cells
+Prokaryotes (bacteria) lack a nucleus and membrane-bound organelles. Eukaryotes (animals, plants, fungi, protists) have a nucleus and complex organelles. Eukaryotic cells are generally larger and perform specialized functions, while prokaryotes are simpler but highly efficient and diverse.`,
+`4. The Cell Membrane and Homeostasis
+The cell membrane is a selectively permeable barrier made of a phospholipid bilayer with embedded proteins. It regulates what enters and exits the cell. By controlling transport of molecules, the membrane helps maintain homeostasis and protects internal cellular conditions.`,
+`5. The Nucleus: Control Center of the Cell
+The nucleus stores DNA, which contains instructions for all cellular activities. It controls protein synthesis by sending genetic messages (mRNA) to ribosomes. Only eukaryotic cells contain nuclei; prokaryotes store DNA in the cytoplasm.`,
+`6. Ribosomes: The Protein Factories
+Ribosomes synthesize proteins by reading mRNA instructions and linking amino acids together. They can float freely in the cytoplasm or attach to the rough endoplasmic reticulum. Protein production is essential for growth, repair, and enzyme activity.`,
+`7. Mitochondria: The Powerhouses
+Mitochondria perform cellular respiration, converting glucose and oxygen into ATP, the cell’s usable energy. Their double membrane and internal folds (cristae) increase surface area for energy reactions. Active cells like muscle cells contain many mitochondria.`,
+`8. Chloroplasts: The Site of Photosynthesis
+Chloroplasts are found in plant cells and some protists. They contain chlorophyll, which absorbs light energy to convert carbon dioxide and water into glucose and oxygen. Photosynthesis stores energy in chemical bonds and supports nearly all life on Earth.`,
+`9. The Endoplasmic Reticulum (ER)
+The ER is a network of membranes involved in transport and manufacturing. Rough ER has ribosomes and makes proteins; smooth ER synthesizes lipids and detoxifies chemicals. The ER helps distribute materials throughout the cell.`,
+`10. Golgi Apparatus and Vesicle Transport
+The Golgi apparatus modifies, packages, and ships proteins and lipids. Vesicles carry these materials to other organelles or to the cell membrane for secretion. The Golgi is crucial in hormone release and enzyme production.`,
+`11. Lysosomes: Cellular Cleanup
+Lysosomes contain digestive enzymes that break down waste, damaged organelles, and pathogens. They help maintain cellular health and support immune responses. Malfunctioning lysosomes can lead to disease.`,
+`12. Vacuoles and Water Regulation
+Vacuoles store materials such as water, nutrients, or waste. Plant cells have a large central vacuole that maintains turgor pressure, allowing plants to stand upright. Contractile vacuoles in protists pump out excess water to prevent bursting.`,
+`13. Diffusion and Passive Transport
+Diffusion is the movement of molecules from high to low concentration. It requires no energy. Small molecules like oxygen and carbon dioxide cross cell membranes by diffusion. Passive transport helps cells balance internal and external conditions.`,
+`14. Osmosis: Water Movement
+Osmosis is the diffusion of water across a selectively permeable membrane. Cells can shrink (in hypertonic solutions), swell (in hypotonic solutions), or remain stable (in isotonic solutions). Maintaining water balance is vital for cell survival.`,
+`15. Active Transport and Energy Use
+Active transport moves molecules against their concentration gradient using ATP. Transport proteins pump substances like ions, glucose, and amino acids into or out of the cell. This allows cells to accumulate needed materials and remove waste.`,
+`16. Photosynthesis: Storing Light Energy
+Photosynthesis occurs in two stages: the light-dependent reactions, which capture sunlight and produce energy molecules (ATP and NADPH), and the Calvin cycle, which uses those molecules to build glucose from carbon dioxide. Oxygen is released as a byproduct.`,
+`17. Cellular Respiration: Releasing Energy
+Respiration occurs in the cytoplasm and mitochondria. Glucose is broken down to release energy stored in chemical bonds. Aerobic respiration requires oxygen and produces large amounts of ATP, while anaerobic respiration produces less ATP but allows organisms to survive low-oxygen conditions.`,
+`18. The Relationship Between Photosynthesis and Respiration
+Photosynthesis stores energy in glucose; respiration releases that energy. The products of one process are the reactants of the other. This cycle maintains atmospheric balance of oxygen and carbon dioxide and supports life on Earth.`,
+`19. Enzymes in Cellular Processes
+Enzymes speed up chemical reactions by lowering activation energy. They are specific to substrates and work best under optimal temperature and pH. Enzymes drive respiration, photosynthesis, digestion, and DNA replication.`,
+`20. ATP: The Energy Currency
+ATP stores and releases energy for cellular work. When ATP breaks into ADP and phosphate, energy becomes available for transport, movement, synthesis, and homeostasis. Cells constantly regenerate ATP through respiration.`
+];
+
+/* -------------------------
+   Data: 100 multiple-choice questions (text + 4 choices)
+   ------------------------- */
+const questions = [
+{q:"Which statement best describes a fundamental concept of the cell theory?", choices:["A. All cells contain mitochondria","B. All living things are composed of cells","C. Only animal cells have genetic material","D. Cells can be created from nonliving matter"]},
+{q:"The invention of the microscope led to the discovery of—", choices:["A. natural selection","B. atomic structure","C. cells as basic units of life","D. ecological succession"]},
+{q:"Which observation best supports the idea that all cells come from pre-existing cells?", choices:["A. Cell membranes are selectively permeable","B. Mitochondria produce ATP","C. Cells divide to form new cells","D. DNA stores genetic information"]},
+{q:"A student concludes that an unknown organism is eukaryotic. Which evidence supports this conclusion?", choices:["A. It contains a nucleus","B. It lacks DNA","C. It performs no cellular respiration","D. It is unicellular"]},
+{q:"A multicellular organism differs from a unicellular organism because its cells—", choices:["A. function independently","B. specialize for specific tasks","C. do not contain DNA","D. lack a membrane"]},
+{q:"Which structure is found in plant cells but not animal cells?", choices:["A. Nucleus","B. Mitochondrion","C. Cell wall","D. Ribosome"]},
+{q:"Prokaryotic cells differ from eukaryotic cells because they—", choices:["A. lack membrane-bound organelles","B. contain chloroplasts","C. are always multicellular","D. cannot reproduce"]},
+{q:"Which statement describes all cells?", choices:["A. They contain chlorophyll","B. They arise from other cells","C. They perform photosynthesis","D. They are visible without microscopes"]},
+{q:"Which piece of evidence supports the cell theory?", choices:["A. Cells can be seen performing respiration","B. All organisms contain organ systems","C. All living things are composed of cells","D. Nuclei contain chromosomes"]},
+{q:"Which technology would best help scientists observe cell organelles?", choices:["A. Thermometer","B. Hand lens","C. Compound microscope","D. Sound waves"]},
+{q:"Which structure regulates movement of materials into and out of the cell?", choices:["A. Nucleus","B. Ribosome","C. Cell membrane","D. Golgi apparatus"]},
+{q:"Which observation suggests that a cell is prokaryotic?", choices:["A. Presence of DNA","B. Absence of mitochondria","C. Presence of chloroplasts","D. Large central vacuole"]},
+{q:"Cell specialization is most likely observed in—", choices:["A. bacteria","B. viruses","C. multicellular organisms","D. minerals"]},
+{q:"Which structure is common to all living cells?", choices:["A. Nucleus","B. Ribosome","C. Chloroplast","D. Cell wall"]},
+{q:"A student sees small dots on the ER surface. These dots are most likely—", choices:["A. vacuoles","B. ribosomes","C. lysosomes","D. nuclei"]},
+{q:"Which organelle releases energy for the cell?", choices:["A. Lysosome","B. Mitochondrion","C. Golgi body","D. Vacuole"]},
+{q:"Plant cells contain chloroplasts because chloroplasts—", choices:["A. store water","B. produce energy through photosynthesis","C. break down waste","D. package proteins"]},
+{q:"The nucleus controls cellular activities by—", choices:["A. transporting molecules","B. storing genetic instructions","C. digesting waste","D. producing ATP"]},
+{q:"Which organelle packages materials for transport?", choices:["A. Golgi apparatus","B. Ribosome","C. Nucleus","D. Cell membrane"]},
+{q:"Ribosomes are important because they—", choices:["A. store minerals","B. produce proteins","C. carry out respiration","D. destroy toxins"]},
+{q:"A cell with many mitochondria is likely specialized for—", choices:["A. storage","B. movement","C. reproduction","D. water balance"]},
+{q:"Lysosomes are necessary for—", choices:["A. destroying waste materials","B. producing glucose","C. packaging hormones","D. supporting the cell shape"]},
+{q:"The large central vacuole in plant cells helps them—", choices:["A. produce ATP","B. maintain structure","C. perform protein synthesis","D. transport oxygen"]},
+{q:"Which organelle helps detoxify harmful chemicals?", choices:["A. Rough ER","B. Smooth ER","C. Nucleolus","D. Ribosome"]},
+{q:"The chlorophyll needed for photosynthesis is found in the—", choices:["A. mitochondria","B. nucleus","C. chloroplasts","D. vacuoles"]},
+{q:"The organelles responsible for cellular transport within the cell are—", choices:["A. lysosomes","B. ER and Golgi","C. mitochondria","D. cell walls"]},
+{q:"A cell with no nucleus and no ER is most likely—", choices:["A. plant","B. animal","C. fungal","D. bacterial"]},
+{q:"Which organelle converts solar energy to chemical energy?", choices:["A. Mitochondrion","B. Ribosome","C. Chloroplast","D. Nucleus"]},
+{q:"A neuron requires large amounts of proteins for neurotransmitters. It would contain many—", choices:["A. vacuoles","B. ribosomes","C. lysosomes","D. chloroplasts"]},
+{q:"The cell membrane is described as “selectively permeable” because it—", choices:["A. digests all molecules","B. blocks all materials","C. allows only certain substances to pass","D. moves the cell"]},
+{q:"Transport vesicles most often originate from the—", choices:["A. nucleolus","B. ribosomes","C. Golgi apparatus","D. vacuole"]},
+{q:"Which structure helps maintain a plant cell’s shape?", choices:["A. Lysosome","B. Cell wall","C. Ribosome","D. Mitochondrion"]},
+{q:"Which organelle modifies newly synthesized proteins?", choices:["A. Golgi apparatus","B. Vacuole","C. Nucleolus","D. Lysosome"]},
+{q:"Organelles that break down glucose are—", choices:["A. ribosomes","B. lysosomes","C. chloroplasts","D. mitochondria"]},
+{q:"Which organelle contains enzymes for digestion?", choices:["A. Lysosome","B. Vacuole","C. Nucleus","D. ER"]},
+{q:"The nucleolus is responsible for producing—", choices:["A. ribosomes","B. sugars","C. lipids","D. ATP"]},
+{q:"Which organelle would be most numerous in a leaf cell?", choices:["A. Mitochondria","B. Chloroplasts","C. Lysosomes","D. Vacuoles"]},
+{q:"The cytoplasm is important because it—", choices:["A. controls protein synthesis","B. holds organelles in place","C. performs photosynthesis","D. stores genetic information"]},
+{q:"Which structure helps cells maintain internal balance?", choices:["A. Nucleus","B. Membrane","C. Chromosome","D. Ribosome"]},
+{q:"Which organelle helps build lipids?", choices:["A. Rough ER","B. Smooth ER","C. Golgi apparatus","D. Ribosome"]},
+{q:"Diffusion occurs when molecules move—", choices:["A. from low to high concentration","B. using ATP","C. from high to low concentration","D. through protein pumps only"]},
+{q:"Osmosis refers to the movement of—", choices:["A. DNA","B. proteins","C. water","D. glucose"]},
+{q:"A cell placed in saltwater will most likely—", choices:["A. swell","B. burst","C. remain unchanged","D. shrink"]},
+{q:"Which type of transport requires energy?", choices:["A. Diffusion","B. Osmosis","C. Active transport","D. Facilitated diffusion"]},
+{q:"Glucose enters cells through protein channels. This is an example of—", choices:["A. passive transport","B. active transport","C. phagocytosis","D. osmosis"]},
+{q:"Active transport is necessary when substances move—", choices:["A. along the gradient","B. down the gradient","C. against the gradient","D. without proteins"]},
+{q:"A cell in a hypotonic solution will—", choices:["A. shrink","B. stay the same","C. swell","D. lose water"]},
+{q:"Facilitated diffusion differs from active transport because it—", choices:["A. requires energy","B. uses no proteins","C. moves materials against the gradient","D. requires no energy"]},
+{q:"Which structure is essential for active transport?", choices:["A. DNA","B. Protein pumps","C. Lysosomes","D. Ribosomes"]},
+{q:"Water balance in protists is maintained by—", choices:["A. chloroplasts","B. contractile vacuoles","C. ribosomes","D. lysosomes"]},
+{q:"Which molecules cross the membrane by simple diffusion?", choices:["A. Large proteins","B. DNA segments","C. Oxygen and carbon dioxide","D. Starch molecules"]},
+{q:"A cell that requires ATP to move sodium ions is using—", choices:["A. diffusion","B. osmosis","C. active transport","D. exocytosis"]},
+{q:"In an isotonic solution, a cell will—", choices:["A. burst","B. shrink","C. stay the same size","D. lose all water"]},
+{q:"Large food particles are taken into cells by—", choices:["A. osmosis","B. endocytosis","C. diffusion","D. filtration"]},
+{q:"A membrane that allows some materials to pass and blocks others is—", choices:["A. permeable","B. impermeable","C. selectively permeable","D. nonfunctional"]},
+{q:"Sodium-potassium pumps are examples of—", choices:["A. passive transport","B. active transport","C. osmosis","D. facilitated diffusion"]},
+{q:"Which condition causes water to move into a cell?", choices:["A. The cell environment is hypertonic","B. The environment is hypotonic","C. The environment is isotonic","D. No concentration gradient exists"]},
+{q:"Which process moves materials out of a cell in vesicles?", choices:["A. Diffusion","B. Endocytosis","C. Exocytosis","D. Osmosis"]},
+{q:"Glucose moving through a protein channel is—", choices:["A. osmosis","B. protein synthesis","C. facilitated diffusion","D. exocytosis"]},
+{q:"A cell uses ATP to absorb amino acids. This is—", choices:["A. passive transport","B. active transport","C. filtration","D. chromatography"]},
+{q:"Water always moves—", choices:["A. toward lower water concentration","B. toward higher water concentration","C. randomly","D. using ATP"]},
+{q:"Large waste molecules leave a cell by—", choices:["A. osmosis","B. active transport","C. exocytosis","D. diffusion"]},
+{q:"Diffusion stops when—", choices:["A. molecules stop moving","B. equilibrium is reached","C. ATP is used","D. the membrane dissolves"]},
+{q:"Which transport method requires carrier proteins?", choices:["A. Simple diffusion","B. Facilitated diffusion","C. Osmosis","D. Hydrolysis"]},
+{q:"Active transport is needed when cells—", choices:["A. absorb oxygen","B. pump ions","C. exchange gases","D. digest food"]},
+{q:"A dialysis bag loses water. This indicates the solution outside is—", choices:["A. hypotonic","B. isotonic","C. hypertonic","D. neutral"]},
+{q:"A plant cell becomes firm because water enters its—", choices:["A. nucleus","B. mitochondria","C. central vacuole","D. Golgi apparatus"]},
+{q:"Which process does NOT require energy?", choices:["A. Active transport","B. Pumping ions","C. Diffusion","D. Endocytosis"]},
+{q:"Transport proteins assist in—", choices:["A. simple diffusion","B. facilitated diffusion","C. all active transport","D. cell division"]},
+{q:"A cell uses ATP to remove excess calcium. This is an example of—", choices:["A. passive transport","B. active transport","C. diffusion","D. osmosis"]},
+{q:"The main purpose of photosynthesis is to—", choices:["A. release ATP","B. convert sunlight into chemical energy","C. digest glucose","D. break down oxygen"]},
+{q:"Which organisms perform photosynthesis?", choices:["A. Fungi","B. Animals","C. Plants and algae","D. Viruses"]},
+{q:"The organelle where photosynthesis occurs is the—", choices:["A. mitochondrion","B. ribosome","C. chloroplast","D. lysosome"]},
+{q:"Which pigment captures sunlight?", choices:["A. Hemoglobin","B. Chlorophyll","C. Keratin","D. Melanin"]},
+{q:"The raw materials for photosynthesis are—", choices:["A. glucose and oxygen","B. carbon dioxide and water","C. nitrogen and water","D. ATP and glucose"]},
+{q:"Oxygen is produced during—", choices:["A. glycolysis","B. cellular respiration","C. photosynthesis","D. digestion"]},
+{q:"The Calvin cycle occurs in the—", choices:["A. nucleus","B. stroma of chloroplast","C. cristae of mitochondria","D. cytoplasm"]},
+{q:"The energy source for photosynthesis is—", choices:["A. ATP","B. glucose","C. sunlight","D. oxygen"]},
+{q:"Which gas is absorbed by plants during photosynthesis?", choices:["A. Oxygen","B. Carbon dioxide","C. Nitrogen","D. Hydrogen"]},
+{q:"The products of photosynthesis are—", choices:["A. ATP and water","B. glucose and oxygen","C. carbon dioxide and water","D. nitrogen and glucose"]},
+{q:"Chloroplasts are most abundant in the—", choices:["A. roots","B. leaf cells","C. xylem","D. stems"]},
+{q:"Light-dependent reactions produce—", choices:["A. glucose","B. oxygen","C. starch","D. carbon dioxide"]},
+{q:"The light-independent reactions require—", choices:["A. sunlight","B. ATP and NADPH","C. proteins only","D. oxygen"]},
+{q:"During photosynthesis, energy is stored in—", choices:["A. protein molecules","B. glucose molecules","C. water molecules","D. DNA molecules"]},
+{q:"Plants release oxygen because—", choices:["A. glucose absorbs oxygen","B. water is split in light reactions","C. mitochondria are inactive","D. ATP cannot form otherwise"]},
+{q:"Cellular respiration converts glucose into—", choices:["A. DNA","B. ATP","C. protein","D. chlorophyll"]},
+{q:"Which organelle carries out aerobic respiration?", choices:["A. Chloroplast","B. Ribosome","C. Mitochondrion","D. Vacuole"]},
+{q:"Aerobic respiration requires—", choices:["A. carbon dioxide","B. sunlight","C. oxygen","D. nitrogen"]},
+{q:"The waste products of aerobic respiration are—", choices:["A. glucose and ATP","B. water and carbon dioxide","C. nitrogen and oxygen","D. starch and water"]},
+{q:"ATP is important because it—", choices:["A. stores genetic information","B. carries energy for cell activities","C. absorbs sunlight","D. forms cell walls"]},
+{q:"Which process releases the most ATP?", choices:["A. Anaerobic respiration","B. Aerobic respiration","C. Fermentation","D. Digestion"]},
+{q:"Lactic acid is produced during—", choices:["A. aerobic respiration","B. mitosis","C. anaerobic respiration","D. photosynthesis"]},
+{q:"Yeast cells produce alcohol during—", choices:["A. aerobic respiration","B. fermentation","C. photosynthesis","D. mitosis"]},
+{q:"The first stage of respiration, glycolysis, occurs in the—", choices:["A. nucleus","B. chloroplast","C. cytoplasm","D. Golgi apparatus"]},
+{q:"A muscle cell with insufficient oxygen will undergo—", choices:["A. aerobic respiration","B. photosynthesis","C. lactic acid fermentation","D. DNA replication"]},
+{q:"Aerobic respiration produces more ATP than anaerobic respiration because it—", choices:["A. uses protein pumps","B. breaks glucose completely","C. absorbs sunlight","D. requires enzymes"]},
+{q:"The reactants of aerobic respiration are—", choices:["A. glucose and oxygen","B. glucose and nitrogen","C. starch and water","D. glucose and protein"]},
+{q:"Which statement best describes respiration?", choices:["A. It stores energy in glucose","B. It releases energy from glucose","C. It breaks down DNA","D. It produces sunlight"]},
+{q:"Mitochondria are necessary for cells that require high amounts of—", choices:["A. genetic instructions","B. ATP","C. chlorophyll","D. nitrogen"]},
+{q:"Carbon dioxide is released during—", choices:["A. photosynthesis","B. mitosis","C. aerobic respiration","D. protein synthesis"]}
+];
+
+/* -------------------------
+   Answers & one-sentence explanations for Answer mode
+   (100 items matching questions order)
+   ------------------------- */
+const answers = [
+{ans:"B", explain:"Cell theory states that all living things are composed of cells, which is the fundamental concept."},
+{ans:"C", explain:"Microscopes allowed scientists to see cells, revealing them as the basic units of life."},
+{ans:"C", explain:"Cells divide to form new cells, which supports that cells arise from pre-existing cells."},
+{ans:"A", explain:"A nucleus is a hallmark of eukaryotic cells and indicates eukaryotic organization."},
+{ans:"B", explain:"Multicellular organisms have specialized cells that perform specific functions."},
+{ans:"C", explain:"Plant cells have a rigid cell wall that animal cells do not have."},
+{ans:"A", explain:"Prokaryotes lack membrane-bound organelles, including a nucleus."},
+{ans:"B", explain:"One core principle of cell theory is that all cells arise from other cells."},
+{ans:"C", explain:"A central idea supporting cell theory is that all living things are made of cells."},
+{ans:"C", explain:"A compound microscope is required to view tiny cell organelles."},
+{ans:"C", explain:"The cell membrane controls what enters and exits a cell, regulating movement."},
+{ans:"B", explain:"Prokaryotic cells lack mitochondria, which suggests a prokaryotic identity."},
+{ans:"C", explain:"Cell specialization occurs in multicellular organisms with different cell types."},
+{ans:"B", explain:"Ribosomes are found in all living cells and are essential for protein synthesis."},
+{ans:"B", explain:"The small dots on rough ER are ribosomes, where proteins are made."},
+{ans:"B", explain:"Mitochondria release energy by producing ATP through respiration."},
+{ans:"B", explain:"Chloroplasts carry out photosynthesis, converting light into chemical energy."},
+{ans:"B", explain:"The nucleus stores DNA and genetic instructions that control cell activities."},
+{ans:"A", explain:"The Golgi apparatus packages and ships proteins and lipids for transport."},
+{ans:"B", explain:"Ribosomes produce proteins which cells need for structure and function."},
+{ans:"B", explain:"Cells with many mitochondria, such as muscle cells, support movement with energy."},
+{ans:"A", explain:"Lysosomes contain enzymes that digest and remove cellular waste."},
+{ans:"B", explain:"The central vacuole stores water and maintains turgor pressure for structure."},
+{ans:"B", explain:"Smooth ER synthesizes lipids and helps detoxify harmful substances."},
+{ans:"C", explain:"Chlorophyll resides in chloroplasts and captures light for photosynthesis."},
+{ans:"B", explain:"The endoplasmic reticulum together with the Golgi apparatus transports materials."},
+{ans:"D", explain:"Bacterial cells lack a nucleus and extensive ER, making them prokaryotic."},
+{ans:"C", explain:"Chloroplasts convert sunlight into chemical energy stored in glucose."},
+{ans:"B", explain:"Neurons need many ribosomes to produce neurotransmitter proteins."},
+{ans:"C", explain:"A selectively permeable membrane allows only certain molecules to pass."},
+{ans:"C", explain:"Transport vesicles are often formed in the Golgi apparatus for shipping."},
+{ans:"B", explain:"A cell wall provides rigidity to help a plant cell keep its shape."},
+{ans:"A", explain:"The Golgi apparatus modifies and sorts newly synthesized proteins."},
+{ans:"D", explain:"Mitochondria are organelles where glucose is broken down for energy."},
+{ans:"A", explain:"Lysosomes have digestive enzymes to break down materials inside cells."},
+{ans:"A", explain:"The nucleolus is the site where ribosomal RNA is assembled into ribosomes."},
+{ans:"B", explain:"Leaf cells contain many chloroplasts for photosynthesis."},
+{ans:"B", explain:"Cytoplasm holds the cell’s organelles and provides a medium for chemical reactions."},
+{ans:"B", explain:"The cell membrane helps cells maintain internal balance by regulating transport."},
+{ans:"B", explain:"Smooth ER builds lipids, including membrane components."},
+{ans:"C", explain:"Diffusion moves molecules from areas of higher to lower concentration."},
+{ans:"C", explain:"Osmosis specifically refers to the movement of water across a membrane."},
+{ans:"D", explain:"Saltwater is hypertonic to most cells, causing cells to lose water and shrink."},
+{ans:"C", explain:"Active transport requires energy to move substances against their gradients."},
+{ans:"A", explain:"Glucose passing through channels is an example of passive transport, facilitated diffusion."},
+{ans:"C", explain:"Active transport moves substances against their concentration gradient."},
+{ans:"C", explain:"A cell in a hypotonic solution will gain water and swell."},
+{ans:"D", explain:"Facilitated diffusion does not require cellular energy, unlike active transport."},
+{ans:"B", explain:"Protein pumps in membranes provide the mechanism for active transport."},
+{ans:"B", explain:"Contractile vacuoles pump out excess water in some single-celled organisms."},
+{ans:"C", explain:"Small nonpolar molecules like oxygen and carbon dioxide cross membranes by simple diffusion."},
+{ans:"C", explain:"Moving sodium ions using ATP is an example of active transport."},
+{ans:"C", explain:"In an isotonic solution there is no net water movement; the cell remains the same size."},
+{ans:"B", explain:"Large particles enter cells by endocytosis, where the membrane engulfs material."},
+{ans:"C", explain:"Selective permeability means a membrane allows some substances through while blocking others."},
+{ans:"B", explain:"Sodium-potassium pumps are protein pumps that perform active transport."},
+{ans:"B", explain:"Water moves into a cell when the environment is hypotonic relative to the cell."},
+{ans:"C", explain:"Exocytosis moves materials out of a cell by vesicle fusion with the membrane."},
+{ans:"C", explain:"Facilitated diffusion describes glucose moving through a protein channel without energy use."},
+{ans:"B", explain:"Using ATP to move amino acids into a cell is active transport."},
+{ans:"A", explain:"Water moves toward areas of lower water concentration, which is toward higher solute concentration."},
+{ans:"C", explain:"Large waste molecules are transported out of the cell by exocytosis."},
+{ans:"B", explain:"Diffusion proceeds until equilibrium is reached and net movement stops."},
+{ans:"B", explain:"Facilitated diffusion requires carrier proteins to help certain molecules cross membranes."},
+{ans:"B", explain:"Active transport is required when cells pump ions against their gradients."},
+{ans:"C", explain:"If a dialysis bag loses water, the outside solution is hypertonic compared to the bag."},
+{ans:"C", explain:"Water entering the central vacuole causes a plant cell to become turgid and firm."},
+{ans:"C", explain:"Diffusion is a passive process and does not require cellular energy."},
+{ans:"B", explain:"Transport proteins facilitate movement of polar or charged molecules across membranes."},
+{ans:"B", explain:"Using ATP to pump calcium out of a cell is an example of active transport."},
+{ans:"B", explain:"Photosynthesis converts sunlight energy into chemical energy stored in organic molecules."},
+{ans:"C", explain:"Plants and algae, along with certain bacteria, are the primary organisms that photosynthesize."},
+{ans:"C", explain:"Chloroplasts are the organelles where photosynthesis occurs in plant cells."},
+{ans:"B", explain:"Chlorophyll is the pigment that captures light energy for photosynthesis."},
+{ans:"B", explain:"Carbon dioxide and water are the raw materials used to make glucose in photosynthesis."},
+{ans:"C", explain:"Oxygen is produced as a byproduct during the light-dependent reactions of photosynthesis."},
+{ans:"B", explain:"The Calvin cycle occurs in the stroma, the fluid interior of chloroplasts."},
+{ans:"C", explain:"Sunlight is the energy source captured to power photosynthesis."},
+{ans:"B", explain:"Plants absorb carbon dioxide from the air to use in photosynthesis."},
+{ans:"B", explain:"Photosynthesis produces glucose as stored chemical energy and oxygen as a byproduct."},
+{ans:"B", explain:"Leaf cells contain the highest number of chloroplasts to capture light."},
+{ans:"B", explain:"Light-dependent reactions split water and produce oxygen as a product."},
+{ans:"B", explain:"The light-independent reactions use ATP and NADPH to synthesize sugars."},
+{ans:"B", explain:"Photosynthesis stores energy by building glucose molecules."},
+{ans:"B", explain:"During light reactions water molecules are split, releasing oxygen."},
+{ans:"B", explain:"Cellular respiration breaks down glucose to form ATP molecules used by the cell."},
+{ans:"C", explain:"Mitochondria are the organelles that perform aerobic respiration to produce ATP."},
+{ans:"C", explain:"Aerobic respiration requires oxygen as the final electron acceptor."},
+{ans:"B", explain:"Aerobic respiration produces water and carbon dioxide as waste products."},
+{ans:"B", explain:"ATP carries and provides energy for many cellular activities."},
+{ans:"B", explain:"Aerobic respiration yields far more ATP than anaerobic pathways."},
+{ans:"C", explain:"Lactic acid is produced during anaerobic respiration in muscle cells."},
+{ans:"B", explain:"Yeast produce alcohol during fermentation, an anaerobic process."},
+{ans:"C", explain:"Glycolysis occurs in the cytoplasm and begins the breakdown of glucose."},
+{ans:"C", explain:"When oxygen is low, muscle cells shift to lactic acid fermentation."},
+{ans:"B", explain:"Aerobic respiration yields more ATP because it fully oxidizes glucose."},
+{ans:"A", explain:"The reactants for aerobic respiration are glucose and oxygen."},
+{ans:"B", explain:"Respiration releases the chemical energy stored in glucose."},
+{ans:"B", explain:"Mitochondria supply ATP, needed in high amounts by energy-demanding cells."},
+{ans:"C", explain:"Carbon dioxide is a byproduct released during aerobic respiration."}
+];
+
+/* -------------------------
+   DOM references
+   ------------------------- */
+const passagesArea = document.getElementById('passagesArea');
+const quizArea = document.getElementById('quizArea');
+const content = document.getElementById('content');
+
+const warmBtn = document.getElementById('warmBtn');
+const studyBtn = document.getElementById('studyBtn');
+const quizBtn = document.getElementById('quizBtn');
+const answerBtn = document.getElementById('answerBtn');
+
+const warmAudio = document.getElementById('warmAudio');
+
+/* set audio src relative to HTML file name.
+   The file should be placed in same directory as this HTML:
+   Rise Beyond the Horizon.mp3
+*/
+(function setAudioSource(){
+  // Use encodeURI to handle spaces
+  warmAudio.src = encodeURI('Rise Beyond the Horizon.mp3');
+})();
+
+/* -------------------------
+   Build initial UI (show all passages)
+   ------------------------- */
+function renderPassages(){
+  passagesArea.innerHTML = passages.map((p,i)=>`
+    <div class="passage" id="passage-${i}">
+      <h3>Passage ${i+1}</h3>
+      <p>${escapeHtml(p)}</p>
+    </div>
+  `).join('');
+}
+function renderQuiz(){
+  quizArea.innerHTML = questions.map((qs, idx)=>`
+    <div class="question" id="q-${idx}">
+      <div class="qtext">${idx+1}. ${escapeHtml(qs.q)}</div>
+      <div class="choices">${qs.choices.map(c=>`<div class="choice">${escapeHtml(c)}</div>`).join('')}</div>
+    </div>
+  `).join('');
+}
+function escapeHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'\n');
+}
+renderPassages();
+renderQuiz(); // built but hidden initially
+
+/* -------------------------
+   Speech utilities (Web Speech API)
+   ------------------------- */
+const synth = window.speechSynthesis;
+let chosenVoice = null;
+function findEnglishVoice(){
+  const voices = synth.getVoices();
+  // prefer en-US, fallback to en
+  let v = voices.find(x => x.lang && x.lang.toLowerCase().startsWith('en-us'));
+  if(!v) v = voices.find(x => x.lang && x.lang.toLowerCase().startsWith('en'));
+  return v || null;
+}
+function ensureVoiceReady(callback){
+  chosenVoice = findEnglishVoice();
+  if(chosenVoice || !('speechSynthesis' in window)) {
+    callback();
+  } else {
+    // voices load asynchronously on some devices
+    window.speechSynthesis.onvoiceschanged = () => {
+      chosenVoice = findEnglishVoice();
+      callback();
+    };
+  }
+}
+function speak(text, opts = {}){
+  if(!('speechSynthesis' in window)) return null;
+  const u = new SpeechSynthesisUtterance(text);
+  if(chosenVoice) u.voice = chosenVoice;
+  u.lang = 'en-US';
+  u.rate = opts.rate || 1;
+  u.pitch = opts.pitch || 1;
+  if(opts.onend) u.onend = opts.onend;
+  synth.speak(u);
+  return u;
+}
+function stopSpeech(){
+  if('speechSynthesis' in window && synth.speaking) synth.cancel();
+}
+
+/* -------------------------
+   Warm Up logic (audio looping)
+   ------------------------- */
+let warmPlaying = false;
+warmBtn.addEventListener('click', async function onWarmClick(){
+  if(!warmPlaying){
+    // user gesture: start audio
+    try{
+      // Ensure audio plays on iOS; use playsinline attribute
+      await warmAudio.play();
+      warmPlaying = true;
+      warmBtn.textContent = 'Stop';
+      warmBtn.classList.add('stop');
+      warmBtn.setAttribute('aria-pressed','true');
+    }catch(err){
+      // If audio play blocked, attempt brief TTS notice
+      ensureVoiceReady(()=> speak("Audio playback blocked. Make sure the MP3 file is in the same folder and tap Warm Up again.", {rate:1}));
+    }
+  } else {
+    warmAudio.pause();
+    warmAudio.currentTime = 0;
+    warmPlaying = false;
+    warmBtn.textContent = 'Warm Up';
+    warmBtn.classList.remove('stop');
+    warmBtn.setAttribute('aria-pressed','false');
+  }
+});
+
+/* Pause audio when other actions start (optional but sensible) */
+function pauseWarmIfPlaying(){
+  if(warmPlaying){
+    warmAudio.pause();
+    warmAudio.currentTime = 0;
+    warmPlaying = false;
+    warmBtn.textContent = 'Warm Up';
+    warmBtn.classList.remove('stop');
+    warmBtn.setAttribute('aria-pressed','false');
+  }
+}
+
+/* -------------------------
+   Study logic (read 20 passages sequentially; toggle Stop)
+   ------------------------- */
+let studying = false;
+let studyIdx = 0;
+function startStudy(){
+  if(studying) return;
+  pauseWarmIfPlaying();
+  studying = true;
+  studyBtn.textContent = 'Stop';
+  studyBtn.classList.add('stop');
+  studyBtn.setAttribute('aria-pressed','true');
+  studyIdx = 0;
+  ensureVoiceReady(()=> readNextPassage());
+}
+function readNextPassage(){
+  if(!studying) return;
+  if(studyIdx >= passages.length){
+    // finished reading all passages; stop
+    studying = false;
+    studyBtn.textContent = 'Study';
+    studyBtn.classList.remove('stop');
+    studyBtn.setAttribute('aria-pressed','false');
+    return;
+  }
+  // visually scroll to passage
+  const node = document.getElementById(`passage-${studyIdx}`);
+  if(node) node.scrollIntoView({behavior:'smooth', block:'center'});
+  // speak passage text
+  speak(passages[studyIdx], {rate:1, onend: ()=>{
+    studyIdx++;
+    setTimeout(()=> readNextPassage(), 300);
+  }});
+}
+function stopStudy(){
+  studying = false;
+  stopSpeech();
+  studyBtn.textContent = 'Study';
+  studyBtn.classList.remove('stop');
+  studyBtn.setAttribute('aria-pressed','false');
+}
+studyBtn.addEventListener('click', function(){
+  if(!studying) startStudy(); else stopStudy();
+});
+
+/* -------------------------
+   Quiz logic (read questions & display them). Quiz reads questions without answers.
+   Toggle Stop to stop reading.
+   ------------------------- */
+let quizzing = false;
+let quizIdx = 0;
+function startQuiz(){
+  if(quizzing) return;
+  pauseWarmIfPlaying();
+  quizzing = true;
+  quizBtn.textContent = 'Stop';
+  quizBtn.classList.add('stop');
+  quizBtn.setAttribute('aria-pressed','true');
+  // show quiz view
+  passagesArea.style.display = 'none';
+  quizArea.style.display = 'block';
+  // scroll to top
+  document.getElementById('content').scrollTop = 0;
+  quizIdx = 0;
+  ensureVoiceReady(()=> readNextQuestion());
+}
+function readNextQuestion(){
+  if(!quizzing) return;
+  if(quizIdx >= questions.length){
+    // finished reading all questions
+    quizzing = false;
+    quizBtn.textContent = 'Quiz';
+    quizBtn.classList.remove('stop');
+    quizBtn.setAttribute('aria-pressed','false');
+    return;
+  }
+  // highlight current question visually
+  highlightQuestion(quizIdx);
+  const q = questions[quizIdx];
+  // Prepare spoken string: question + each choice (just letter + choice text)
+  const speakTextParts = [];
+  speakTextParts.push(`${quizIdx+1}. ${q.q}`);
+  q.choices.forEach(choice => {
+    // convert "A. text" into "A. text"
+    speakTextParts.push(choice);
+  });
+  const full = speakTextParts.join('. ');
+  speak(full, {rate:1, onend: ()=>{
+    quizIdx++;
+    setTimeout(()=> readNextQuestion(), 250);
+  }});
+}
+function stopQuiz(){
+  quizzing = false;
+  stopSpeech();
+  quizBtn.textContent = 'Quiz';
+  quizBtn.classList.remove('stop');
+  quizBtn.setAttribute('aria-pressed','false');
+  // un-highlight all
+  highlightQuestion(-1);
+  // show passages again
+  quizArea.style.display = 'none';
+  passagesArea.style.display = 'block';
+}
+quizBtn.addEventListener('click', function(){
+  if(!quizzing) startQuiz(); else stopQuiz();
+});
+
+/* helper to highlight current question */
+function highlightQuestion(idx){
+  const all = quizArea.querySelectorAll('.question');
+  all.forEach((el,i)=>{
+    if(i === idx){
+      el.style.background = 'rgba(16,185,129,0.08)';
+      el.scrollIntoView({behavior:'smooth', block:'center'});
+    } else {
+      el.style.background = 'rgba(255,255,255,0.01)';
+    }
+  });
+}
+
+/* -------------------------
+   Answer logic: read each question, then speak the correct answer and explanation.
+   Toggle Stop to cancel.
+   ------------------------- */
+let answering = false;
+let answerIdx = 0;
+function startAnswering(){
+  if(answering) return;
+  pauseWarmIfPlaying();
+  answering = true;
+  answerBtn.textContent = 'Stop';
+  answerBtn.classList.add('stop');
+  answerBtn.setAttribute('aria-pressed','true');
+  // show quiz view for context
+  passagesArea.style.display = 'none';
+  quizArea.style.display = 'block';
+  answerIdx = 0;
+  ensureVoiceReady(()=> readNextAnswer());
+}
+function readNextAnswer(){
+  if(!answering) return;
+  if(answerIdx >= questions.length){
+    answering = false;
+    answerBtn.textContent = 'Answer';
+    answerBtn.classList.remove('stop');
+    answerBtn.setAttribute('aria-pressed','false');
+    return;
+  }
+  // highlight visual
+  highlightQuestion(answerIdx);
+  const qObj = questions[answerIdx];
+  const aObj = answers[answerIdx];
+  const toSpeak = `${answerIdx+1}. ${qObj.q}. Choices are: ${qObj.choices.join(', ')}. The correct answer is ${aObj.ans}. ${aObj.explain}`;
+  speak(toSpeak, {rate:1, onend: ()=>{
+    answerIdx++;
+    setTimeout(()=> readNextAnswer(), 250);
+  }});
+}
+function stopAnswering(){
+  answering = false;
+  stopSpeech();
+  answerBtn.textContent = 'Answer';
+  answerBtn.classList.remove('stop');
+  answerBtn.setAttribute('aria-pressed','false');
+  highlightQuestion(-1);
+  quizArea.style.display = 'none';
+  passagesArea.style.display = 'block';
+}
+answerBtn.addEventListener('click', function(){
+  if(!answering) startAnswering(); else stopAnswering();
+});
+
+/* -------------------------
+   Small UX: tapping a choice speaks that choice (quick listen)
+   ------------------------- */
+quizArea.addEventListener('click', function(e){
+  const el = e.target;
+  if(el.classList.contains('choice')){
+    ensureVoiceReady(()=> speak(el.textContent, {rate:1}));
+  }
+});
+
+/* -------------------------
+   Ensure pages are visible correctly on load
+   ------------------------- */
+passagesArea.style.display = 'block';
+quizArea.style.display = 'none';
+
+/* -------------------------
+   Utility: stop all when leaving page
+   ------------------------- */
+window.addEventListener('pagehide', ()=>{
+  warmAudio.pause();
+  stopSpeech();
+});
+
+/* -------------------------
+   Allow keyboard accessibility to stop speech with ESC (optional)
+   ------------------------- */
+window.addEventListener('keydown', (e)=>{
+  if(e.key === 'Escape'){
+    // stop everything
+    if(warmPlaying){ warmAudio.pause(); warmAudio.currentTime = 0; warmPlaying=false; warmBtn.textContent='Warm Up'; warmBtn.classList.remove('stop'); }
+    if(studying){ stopStudy(); }
+    if(quizzing){ stopQuiz(); }
+    if(answering){ stopAnswering(); }
+  }
+});
+</script>
+</body>
+</html>
